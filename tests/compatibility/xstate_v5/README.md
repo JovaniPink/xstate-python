@@ -7,7 +7,7 @@ implementation or a claim of complete XState support.
 
 ## Run
 
-Use Node **24.22.1** and Python **3.13+**. From the repository root:
+Use Node **24.23.0** and Python **3.13+**. From the repository root:
 
 ```sh
 npm ci --ignore-scripts --no-audit --prefix tests/compatibility/xstate_v5
