@@ -55,7 +55,7 @@ The configured SCXML suite must pass in full. It is a focused subset and does
 not yet claim broad W3C datamodel or executable-content conformance.
 
 Changes to the advertised XState subset also run the separate compatibility
-contract with Node **24.22.1**:
+contract with Node **24.23.0**:
 
 ```bash
 npm ci --prefix tests/compatibility/xstate_v5 --ignore-scripts --no-audit --no-fund

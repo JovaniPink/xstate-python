@@ -59,8 +59,8 @@ function run(fixture) {
   }
 }
 
-if (process.version !== 'v24.22.1' || version !== '5.33.4') {
-  console.error(`Reference version mismatch: Node ${process.version}, XState ${version}; require v24.22.1 / 5.33.4`);
+if (process.version !== 'v24.23.0' || version !== '5.33.4') {
+  console.error(`Reference version mismatch: Node ${process.version}, XState ${version}; require v24.23.0 / 5.33.4`);
   process.exitCode = 1;
 } else {
   const fixtures = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
