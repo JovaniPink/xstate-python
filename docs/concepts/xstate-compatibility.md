@@ -2,7 +2,7 @@
 
 This library accepts XState-style data, but acceptance is not a guarantee that
 every chart behaves like JavaScript XState. Compatibility is established per
-fixture against **XState 5.33.4 on Node 24.23.0**. Other XState versions, including
+fixture against **XState 5.33.4 on Node 24.24.0**. Other XState versions, including
 v6, need their own evidence.
 
 The [shared JSON fixtures and runners](../../tests/compatibility/xstate_v5/)
@@ -15,7 +15,7 @@ They are synthetic contracts, not a verified inventory of Stately exports.
 From the repository root, with the Python development environment installed:
 
 ```bash
-node --version  # v24.23.0
+node --version  # v24.24.0
 npm ci --prefix tests/compatibility/xstate_v5 --ignore-scripts --no-audit --no-fund
 poetry run python scripts/compare_xstate_v5.py
 ```

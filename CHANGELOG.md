@@ -7,7 +7,7 @@ All notable changes to this project will be documented here.
 ### Added
 
 - Added a development-only comparison contract using shared JSON, pinned
-  XState 5.33.4 and Node 24.23.0, independent expected observations, and exact
+  XState 5.33.4 and Node 24.24.0, independent expected observations, and exact
   known-divergence cases. A separate CI job runs the comparison. The corpus
   now covers 18 scenarios / 66 commands, with 14 required parity cases and four
   exact known differences, including completed child-reference representation.
