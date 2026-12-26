@@ -87,9 +87,13 @@ validating and reconstructing custom context types.
 ## Compatibility Boundary
 
 Restore only into the same machine definition, or a definition whose active
-state IDs and hierarchy are intentionally compatible. Deserialization resolves
-state and history IDs through that machine's parsed state tree. It is not a
-general migration engine and does not validate arbitrary untrusted payloads.
+state IDs and hierarchy are intentionally compatible. Deserialization validates
+that the payload is a mapping with a compatible state value (including compound
+single-child and parallel all-region invariants), compatible status, and valid
+history-state IDs and descendant targets, raising `InvalidConfigError` when a
+payload does not match the machine. It is not a general migration engine; store
+and check application schema, machine, and chart identity before calling
+`deserialize_snapshot()`.
 
 For a changed machine, migrate the stored dictionary in application code before
 calling `deserialize_snapshot()` and test that migration against representative
@@ -97,10 +101,14 @@ checkpoints.
 
 ## What Is Reconstructed
 
-The active configuration, context, and known history nodes are reconstructed.
-The configuration determines whether the snapshot is active or completed. An
-error status is restored, with the serialized error representation exposed as
-text; the original exception object is not recreated.
+The full active configuration (including the root state node, so root tags,
+metadata, `after` timers, `invoke` actors, and root-final machines restore
+consistently), context, and history nodes are reconstructed. The configuration
+determines whether the snapshot is active or completed; an explicit `status`
+that contradicts the reconstructed configuration raises `InvalidConfigError`. An
+error status is restored with an independent copy of the serialized error text
+and `output=None`; re-serializing a restored error snapshot keeps that text
+without double-quoting it, and the original exception object is not recreated.
 
 For a completed configuration, a present `output` field is restored as an
 independent deep copy. This preserves computed output without calling the
