@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import functools
 import warnings
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any, cast
 
 from xstate.action import INTERPRETER_TYPES, Action, _BoundAction
@@ -350,28 +350,104 @@ class Machine[ContextT = Any, EventDataT = Any, OutputT = Any]:
         self, state_value: Any, parent: StateNode | None = None
     ) -> list[StateNode]:
         if parent is None:
-            parent = self.root
+            return [self.root, *self._get_configuration(state_value, parent=self.root)]
 
-        if isinstance(state_value, str):
-            state_node = parent.states.get(state_value, None)
+        if parent.type in ("atomic", "final"):
+            if isinstance(state_value, Mapping) and len(state_value) == 0:
+                return []
+            raise InvalidConfigError(
+                f"State node '{parent.id}' of type '{parent.type}' cannot have "
+                f"child state value {state_value!r}."
+            )
 
-            if state_node is None:
-                raise InvalidConfigError(f"State node '{state_value}' is missing")
+        if parent.type == "compound":
+            if isinstance(state_value, str):
+                state_node = parent.states.get(state_value)
+                if state_node is None:
+                    raise InvalidConfigError(f"State node '{state_value}' is missing")
+                if state_node.type == "history":
+                    raise InvalidConfigError(
+                        f"History pseudo-state '{state_value}' cannot be an "
+                        "active state."
+                    )
+                if state_node.type in ("compound", "parallel"):
+                    raise InvalidConfigError(
+                        f"State node '{state_value}' is a {state_node.type} state "
+                        "and requires a nested state value."
+                    )
+                return [state_node]
 
-            return [state_node]
-
-        configuration: list[StateNode] = []
-
-        for key in state_value:
+            if not isinstance(state_value, Mapping):
+                raise InvalidConfigError(
+                    f"Invalid state value for '{parent.id}': expected str or "
+                    f"mapping, got {type(state_value).__name__}."
+                )
+            if len(state_value) == 0:
+                raise InvalidConfigError(
+                    f"Compound state '{parent.id}' requires an active child state."
+                )
+            if len(state_value) > 1:
+                raise InvalidConfigError(
+                    f"Compound state '{parent.id}' cannot have multiple active "
+                    f"children: {sorted(map(str, state_value))!r}."
+                )
+            key, child_value = next(iter(state_value.items()))
+            if not isinstance(key, str):
+                raise InvalidConfigError(
+                    f"Invalid state key {key!r} under '{parent.id}': expected str."
+                )
             state_node = parent.states.get(key)
             if state_node is None:
                 raise InvalidConfigError(f"State node '{key}' is missing")
-            configuration.append(state_node)
-            configuration += self._get_configuration(
-                state_value.get(key), parent=state_node
-            )
+            if state_node.type == "history":
+                raise InvalidConfigError(
+                    f"History pseudo-state '{key}' cannot be an active state."
+                )
+            return [
+                state_node,
+                *self._get_configuration(child_value, parent=state_node),
+            ]
 
-        return configuration
+        if parent.type == "parallel":
+            if not isinstance(state_value, Mapping):
+                raise InvalidConfigError(
+                    f"Parallel state '{parent.id}' requires a mapping state value, "
+                    f"got {type(state_value).__name__}."
+                )
+            expected_regions = {
+                child.key for child in parent.states.values() if child.type != "history"
+            }
+            provided_keys: set[str] = set()
+            configuration: list[StateNode] = []
+            for key, child_value in state_value.items():
+                if not isinstance(key, str):
+                    raise InvalidConfigError(
+                        f"Invalid state key {key!r} under '{parent.id}': expected str."
+                    )
+                state_node = parent.states.get(key)
+                if state_node is None:
+                    raise InvalidConfigError(f"State node '{key}' is missing")
+                if state_node.type == "history":
+                    raise InvalidConfigError(
+                        f"History pseudo-state '{key}' cannot be an active state."
+                    )
+                provided_keys.add(key)
+                configuration.append(state_node)
+                configuration.extend(
+                    self._get_configuration(child_value, parent=state_node)
+                )
+            missing_regions = expected_regions - provided_keys
+            if missing_regions:
+                raise InvalidConfigError(
+                    f"Parallel state '{parent.id}' is missing active region(s): "
+                    f"{sorted(missing_regions)!r}."
+                )
+            return configuration
+
+        raise InvalidConfigError(
+            f"State node '{parent.id}' of type '{parent.type}' cannot contain "
+            "active child states."
+        )
 
     @property
     def initial_state(self) -> State[ContextT, EventDataT, OutputT]:

@@ -1,0 +1,156 @@
+{
+  "id": "contribution-workflow",
+  "context": {
+    "pr_number": 0,
+    "head_sha": null,
+    "ci_sha": null,
+    "ci_result": null,
+    "review_sha": null,
+    "review_result": null,
+    "reviewer": null,
+    "merge_head_sha": null,
+    "merge_commit_sha": null,
+    "blocked_reason": "awaiting_revision"
+  },
+  "initial": "implementation",
+  "states": {
+    "implementation": {
+      "on": {
+        "REVISION_PUSHED": {
+          "guard": "isNewRevision",
+          "target": "validation",
+          "actions": "recordRevision"
+        }
+      }
+    },
+    "validation": {
+      "on": {
+        "REVISION_PUSHED": {
+          "guard": "isNewRevision",
+          "target": "validation",
+          "actions": "recordRevision"
+        },
+        "CI_RESULT": [
+          {
+            "guard": "isCurrentCIPass",
+            "target": "review",
+            "actions": "recordCI"
+          },
+          {
+            "guard": "isCurrentCIFail",
+            "target": "implementation",
+            "actions": "recordCI"
+          }
+        ],
+        "REVIEW_RESULT": {
+          "guard": "isCurrentReview",
+          "actions": "recordReview"
+        }
+      }
+    },
+    "review": {
+      "always": {
+        "guard": "hasCurrentEvidence",
+        "target": "ready_to_merge",
+        "actions": "markReadyToMerge"
+      },
+      "on": {
+        "REVISION_PUSHED": {
+          "guard": "isNewRevision",
+          "target": "validation",
+          "actions": "recordRevision"
+        },
+        "CI_RESULT": [
+          {
+            "guard": "isCurrentCIFail",
+            "target": "implementation",
+            "actions": "recordCI"
+          },
+          {
+            "guard": "isCurrentCIPass",
+            "actions": "recordCI"
+          }
+        ],
+        "REVIEW_RESULT": [
+          {
+            "guard": "isCurrentReviewChangesRequested",
+            "target": "implementation",
+            "actions": "recordReview"
+          },
+          {
+            "guard": "isCurrentReviewApproved",
+            "actions": "recordReview"
+          }
+        ]
+      }
+    },
+    "ready_to_merge": {
+      "on": {
+        "REVISION_PUSHED": {
+          "guard": "isNewRevision",
+          "target": "validation",
+          "actions": "recordRevision"
+        },
+        "CI_RESULT": [
+          {
+            "guard": "isCurrentCIFail",
+            "target": "implementation",
+            "actions": "recordCI"
+          },
+          {
+            "guard": "isCurrentCIPass",
+            "actions": "recordCI"
+          }
+        ],
+        "REVIEW_RESULT": [
+          {
+            "guard": "isCurrentReviewChangesRequested",
+            "target": "implementation",
+            "actions": "recordReview"
+          },
+          {
+            "guard": "isCurrentReviewApproved",
+            "actions": "recordReview"
+          }
+        ],
+        "MERGE_REQUESTED": {
+          "guard": "canRequestMerge",
+          "target": "merging",
+          "actions": "beginMerge"
+        }
+      }
+    },
+    "merging": {
+      "on": {
+        "REVISION_PUSHED": {
+          "guard": "isNewRevision",
+          "target": "validation",
+          "actions": "recordRevision"
+        },
+        "CI_RESULT": {
+          "guard": "isCurrentCIFail",
+          "target": "implementation",
+          "actions": "recordCI"
+        },
+        "REVIEW_RESULT": {
+          "guard": "isCurrentReviewChangesRequested",
+          "target": "implementation",
+          "actions": "recordReview"
+        },
+        "MERGE_CONFIRMED": {
+          "guard": "isCurrentMergeConfirmed",
+          "target": "merged",
+          "actions": "recordMergeConfirmed"
+        },
+        "MERGE_FAILED": {
+          "guard": "isCurrentMergeFailure",
+          "target": "implementation",
+          "actions": "recordMergeFailure"
+        }
+      }
+    },
+    "merged": {
+      "type": "final"
+    }
+  }
+}

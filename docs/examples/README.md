@@ -17,6 +17,7 @@ from another working directory.
 | --- | --- | --- |
 | Use ordinary Python domain types | [Typed context](typed_context.py) | Frozen dataclasses, typed events, named guards, context replacement, final output |
 | Model evidence for a software revision | [Revision gate](revision_gate.py) + [JSON](revision_gate.json) | New code invalidates old CI/review evidence; stale results cannot make it ready |
+| Coordinate a restartable PR workflow | [Contribution workflow](contribution_workflow.py) + [JSON](contribution_workflow.json) | Host event provenance, atomic SQLite snapshot + effect intents, crash/lost-merge recovery |
 | Invoke work and retry a failure | [Fetch with retry](fetch_with_retry.py) + [JSON](fetch_with_retry.json) | Promise actors, completion/error events, assignments, deterministic backoff |
 | Await an action before continuing | [Async workflow](async_workflow.py) | `interpret_async`, subscriptions, per-event completion |
 | Restore state and completed output | [Snapshot resume](snapshot_resume.py) | JSON round-trip, pre-start snapshot access, explicit actor ownership |
@@ -29,6 +30,7 @@ Run the complete noninteractive collection:
 ```bash
 python docs/examples/typed_context.py
 python docs/examples/revision_gate.py
+python docs/examples/contribution_workflow.py
 python docs/examples/fetch_with_retry.py
 python docs/examples/async_workflow.py
 python docs/examples/snapshot_resume.py
@@ -75,6 +77,29 @@ This is a recorded-input policy example. It does not authenticate events,
 execute models, merge a PR, or write a crash-safe checkpoint. A host must
 establish external authority and event ordering before sending events. The
 new chart is not part of the pinned Python/JavaScript comparison corpus.
+
+## Contribution workflow: host provenance and crash recovery
+
+[`contribution_workflow.py`](contribution_workflow.py) extends the revision
+policy across `implementation`, `validation`, `review`, `ready_to_merge`,
+`merging`, and `merged` using a shared JSON fixture
+([`contribution_workflow.json`](contribution_workflow.json)), an stdlib SQLite
+host, and a fake GitHub adapter.
+
+Expected output:
+
+```text
+revision A: state=ready_to_merge rev=3 blocked=None
+revision B ready: state=ready_to_merge rev=6
+merge dispatch: response lost (intent marked ambiguous)
+after restart & reconcile: state=merged merge_calls=1 output={'head_sha': 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'merge_commit_sha': 'merge-42-0001', 'pr_number': 42, 'reviewer': 'bob'}
+```
+
+The host checks event provenance (rejecting untrusted sources and self-approval),
+commits inbox events, snapshot revisions, and typed merge intents atomically in
+SQLite before calling the fake adapter, suppresses superseded intents on new
+revisions, and reconciles a lost merge response after process restart without
+issuing a duplicate merge call. No network or real GitHub calls are made.
 
 ## Fetch with retry: use actor lifecycle events
 
